@@ -1,0 +1,26 @@
+{
+  "name": "open_settings_wifi",
+  "description": "Open Android Settings, wait for it to render, and verify Settings is in the foreground.",
+  "steps": [
+    {
+      "action_type": "launch_app",
+      "params": {
+        "package_name": "com.android.settings"
+      },
+      "stop_on_failure": true
+    },
+    {
+      "action_type": "wait_for_ui_change",
+      "params": {
+        "package_name": "com.android.settings",
+        "timeout_ms": 4000,
+        "settle_ms": 250
+      },
+      "postcondition": {
+        "expected_package": "com.android.settings",
+        "state": "present"
+      },
+      "stop_on_failure": true
+    }
+  ]
+}

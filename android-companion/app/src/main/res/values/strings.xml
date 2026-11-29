@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Android MCP Companion</string>
+    <string name="accessibility_service_label">Android MCP Accessibility Bridge</string>
+    <string name="accessibility_service_description">Provides accessibility tree inspection, touch/gesture dispatch, and window observation to your local ADB-forwarded MCP server.</string>
+    <string name="notification_listener_label">Android MCP Notification Bridge</string>
+</resources>

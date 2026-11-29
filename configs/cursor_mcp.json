@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "android-mcp": {
+      "command": "c:\\Users\\rushi\\Documents\\Android-Mcp\\host-mcp\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "android_mcp.server",
+        "--mode",
+        "wifi",
+        "--host",
+        "10.65.1.162",
+        "--port",
+        "8765",
+        "--token",
+        "REPLACE_WITH_PAIRING_TOKEN"
+      ],
+      "env": {
+        "PYTHONPATH": "c:\\Users\\rushi\\Documents\\Android-Mcp\\host-mcp\\src"
+      }
+    }
+  }
+}

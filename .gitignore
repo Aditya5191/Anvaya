@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Android / Gradle
+android-companion/.gradle/
+android-companion/.kotlin/
+android-companion/build/
+android-companion/app/build/
+android-companion/local.properties
+*.apk
+*.ap_
+*.aab
+*.dex
+.idea/
+*.iml
+
+# Archived APKs & local runtime state
+build/
+.android-mcp/
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / Editor
+.DS_Store
+Thumbs.db

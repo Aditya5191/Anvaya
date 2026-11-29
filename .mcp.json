@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "android-mcp": {
+      "command": "C:\\Users\\rushi\\Documents\\Android-Mcp\\host-mcp\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "android_mcp.server",
+        "--mode",
+        "adb"
+      ],
+      "env": {
+        "ANDROID_MCP_MODE": "adb",
+        "ANDROID_HOME": "C:\\android-sdk",
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}
