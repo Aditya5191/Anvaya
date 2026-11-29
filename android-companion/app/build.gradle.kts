@@ -12,11 +12,11 @@ val appVersionCode = 7
 val appVersionName = "0.6.0"
 
 android {
-    namespace = "com.rushil.androidmcp"
+    namespace = "com.androidmcp.companion"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.rushil.androidmcp"
+        applicationId = "com.androidmcp.companion"
         minSdk = 29
         targetSdk = 35
         versionCode = appVersionCode

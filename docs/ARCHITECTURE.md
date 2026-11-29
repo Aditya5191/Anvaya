@@ -32,7 +32,7 @@ flowchart LR
 - **`storage/db.py`**: SQLite database (`~/.android-mcp/traces.db`) storing sanitized `traces`, persisted `tasks`, and per-step `task_actions`.
 
 ### 2. Android Companion App (`android-companion/`)
-- **Minimum SDK 29, Target SDK 35** (`Android 15`), packaged as `com.rushil.androidmcp`.
+- **Minimum SDK 29, Target SDK 35** (`Android 15`), packaged as `com.androidmcp.companion`.
 - **`McpForegroundService` & `LocalMcpBridgeServer`**:
   - USB ADB mode binds strictly to `127.0.0.1:8765`.
   - Wi-Fi mode binds to `0.0.0.0:8765` and enforces a constant-time pairing token check on `Authorization: Bearer <token>` or `X-MCP-Token` across every HTTP and `/ws/events` WebSocket call.

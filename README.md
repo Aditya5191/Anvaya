@@ -59,7 +59,6 @@ Android-Mcp/
 ├── .env.example                       # Supported ANDROID_MCP_* environment variables
 ├── .mcp.json                          # Workspace MCP stdio definition template
 ├── README.md
-├── LICENSE
 ├── docs/
 │   ├── ARCHITECTURE.md                # System topology, protocols, and security design
 │   └── TOOLS_REFERENCE.md             # Complete 56-tool parameter & behavior reference
@@ -232,8 +231,3 @@ Workflows live in `~/.android-mcp/workflows/` (with bundled examples in [host-mc
 - **Phone unreachable over Wi-Fi:** Ensure your PC and phone are on the same LAN/subnet without AP client isolation, and that the Companion Foreground Service is actively running.
 - **`adb forward` fails on USB:** Check `adb devices` shows `<serial> device` (not `unauthorized`) and re-run `adb forward tcp:8765 tcp:8765`.
 
----
-
-## License
-
-Released under the [MIT License](LICENSE).
