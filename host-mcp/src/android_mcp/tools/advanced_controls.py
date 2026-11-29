@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
-from typing import Any
+from typing import Annotated, Any
 from mcp.server.fastmcp import FastMCP
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 
 from android_mcp.models import GestureStroke, SavedWorkflow
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
@@ -54,8 +54,13 @@ def register_advanced_controls_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
     """Register Set 7 tools on FastMCP."""
 
     @mcp.tool()
-    async def perform_multi_step_gesture(strokes: list[dict[str, Any]]) -> dict[str, Any]:
-        """Execute a bounded multi-stroke touch gesture (e.g., pinch/zoom or multi-segment swipe)."""
+    async def perform_multi_step_gesture(
+        strokes: Annotated[
+            list[dict[str, Any]],
+            Field(description="List of 1-10 gesture strokes within screen bounds (check get_device_context() for screen_width_px/screen_height_px). Each item: {'points': [[x1, y1], [x2, y2], ...], 'start_time_ms': 0, 'duration_ms': 300}."),
+        ],
+    ) -> dict[str, Any]:
+        """Execute a bounded multi-stroke touch gesture (e.g., pinch/zoom or multi-segment drag) via AccessibilityService."""
         req = {"strokes": strokes}
         try:
             denied = await _check_foreground_and_capability(runtime, "touch_gesture")
@@ -180,11 +185,11 @@ def register_advanced_controls_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
 
     @mcp.tool()
     async def run_saved_workflow(
-        workflow_name: str,
-        variables: dict[str, str] | None = None,
-        dry_run: bool = False,
+        workflow_name: Annotated[str, Field(description="Alphanumeric workflow filename stem (without .json) in ~/.android-mcp/workflows/ or bundled workflows (e.g. 'open_settings_wifi').")],
+        variables: Annotated[dict[str, str] | None, Field(description="Optional {key: value} template substitutions for {key} placeholders inside workflow params/conditions.")] = None,
+        dry_run: Annotated[bool, Field(description="If True, validate workflow JSON and substitute variables without executing actions on the phone.")] = False,
     ) -> dict[str, Any]:
-        """Execute a named declarative JSON workflow with typed actions and condition checks."""
+        """Execute a saved declarative JSON workflow step-by-step using typed actions and pre/postconditions."""
         req = {
             "workflow_name": workflow_name,
             "variables": variables or {},
@@ -327,13 +332,13 @@ def register_advanced_controls_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
 
     @mcp.tool()
     async def request_user_intervention(
-        reason: str,
-        instructions: str,
-        timeout_ms: int = 120000,
-        wait_for_completion: bool = True,
-        task_id: str | None = None,
+        reason: Annotated[str, Field(description="Short reason shown on phone dialog, e.g. '2FA OTP required' or 'Confirm UPI payment'.")],
+        instructions: Annotated[str, Field(description="Clear instructions telling the user what to complete on the phone before tapping Done.")],
+        timeout_ms: Annotated[int, Field(description="How long to wait for user handoff when wait_for_completion=True (1000..600000 ms).")] = 120000,
+        wait_for_completion: Annotated[bool, Field(description="Wait synchronously until user taps Done/Cancel on the phone dialog (True), or return immediately with status='pending_user' (False).")] = True,
+        task_id: Annotated[str | None, Field(description="Optional task_id to mark status='waiting_user' while waiting for user input.")] = None,
     ) -> dict[str, Any]:
-        """Pause and ask the phone user to complete a manual step (2FA, biometric, OTP, payment)."""
+        """Display an on-device prompt asking the user to complete a protected/manual step (OTP, biometric, CAPTCHA, payment) and hand control back."""
         req = {
             "reason": reason,
             "instructions": instructions,

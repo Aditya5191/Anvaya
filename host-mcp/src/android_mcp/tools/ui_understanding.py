@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
 
@@ -15,12 +16,12 @@ def register_ui_understanding_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
 
     @mcp.tool()
     async def get_ui_tree(
-        raw: bool = False,
-        max_depth: int = 15,
-        include_invisible: bool = False,
-        window_id: int | None = None,
+        raw: Annotated[bool, Field(description="False (default) returns a pruned semantic tree removing decorative layout wrappers; True returns every node.")] = False,
+        max_depth: Annotated[int, Field(description="Maximum tree depth to traverse (default 15).")] = 15,
+        include_invisible: Annotated[bool, Field(description="Include off-screen/non-visible nodes when True (default False).")] = False,
+        window_id: Annotated[int | None, Field(description="Optional window ID from get_window_info().")] = None,
     ) -> dict[str, Any]:
-        """Return the current accessible hierarchy with text, descriptions, classes, bounds and states."""
+        """Capture the current UI accessibility tree and return snapshot_id plus element_id handles for clicking/typing."""
         req = {
             "raw": raw,
             "max_depth": max_depth,
@@ -55,20 +56,20 @@ def register_ui_understanding_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
 
     @mcp.tool()
     async def find_elements(
-        text: str | None = None,
-        content_description: str | None = None,
-        resource_id: str | None = None,
-        class_name: str | None = None,
-        clickable: bool | None = None,
-        editable: bool | None = None,
-        scrollable: bool | None = None,
-        enabled: bool | None = None,
-        checked: bool | None = None,
-        exact: bool = False,
-        snapshot_id: str | None = None,
-        limit: int = 25,
+        text: Annotated[str | None, Field(description="Substring (or exact match when exact=True) against node text.")] = None,
+        content_description: Annotated[str | None, Field(description="Match against accessibility contentDescription.")] = None,
+        resource_id: Annotated[str | None, Field(description="Match against Android view resource ID, e.g. 'com.android.settings:id/search_action_bar'.")] = None,
+        class_name: Annotated[str | None, Field(description="Filter by Android view class name, e.g. 'android.widget.EditText'.")] = None,
+        clickable: Annotated[bool | None, Field(description="Filter to clickable/non-clickable elements.")] = None,
+        editable: Annotated[bool | None, Field(description="Filter to editable text fields.")] = None,
+        scrollable: Annotated[bool | None, Field(description="Filter to scrollable containers.")] = None,
+        enabled: Annotated[bool | None, Field(description="Filter by enabled state.")] = None,
+        checked: Annotated[bool | None, Field(description="Filter checkboxes/switches by checked state.")] = None,
+        exact: Annotated[bool, Field(description="Require exact string match instead of case-insensitive substring (default False).")] = False,
+        snapshot_id: Annotated[str | None, Field(description="Optional existing snapshot_id to query; omit to search a fresh live snapshot.")] = None,
+        limit: Annotated[int, Field(description="Maximum matching nodes to return (default 25).")] = 25,
     ) -> dict[str, Any]:
-        """Search by label, content description, resource ID, class and other attributes."""
+        """Search accessible UI elements by text, content description, resource ID, class, or state; returns snapshot_id and matching element_ids."""
         req = {
             "text": text,
             "content_description": content_description,

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
 
@@ -45,8 +46,11 @@ def register_app_management_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
             return res
 
     @mcp.tool()
-    async def resolve_app(alias_or_name: str, limit: int = 5) -> dict[str, Any]:
-        """Map spoken aliases such as 'messages' to an installed app."""
+    async def resolve_app(
+        alias_or_name: Annotated[str, Field(description="Spoken alias or partial app name, e.g. 'messages', 'calendar', 'camera', 'whatsapp'.")],
+        limit: Annotated[int, Field(description="Maximum candidate matches to return.")] = 5,
+    ) -> dict[str, Any]:
+        """Resolve a spoken alias or partial app name to installed Android package IDs ranked by confidence."""
         req = {"alias_or_name": alias_or_name, "limit": limit}
         if not alias_or_name.strip():
             res = error_response("alias_or_name must not be empty.", code="invalid_argument")

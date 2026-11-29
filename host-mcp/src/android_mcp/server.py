@@ -42,11 +42,30 @@ def create_server(
     mcp = FastMCP(
         name="android-mcp",
         instructions=(
-            "Accessibility-first Android automation MCP server. "
-            "Use Set 1 tools to inspect installed apps, resolve aliases, launch apps, "
-            "inspect foreground state, open app settings, and launch validated deep links."
+            "Accessibility-first Android automation MCP server (no screenshot polling, no silent mutations).\n"
+            "Standard agent workflow:\n"
+            "1. Preflight: call get_bridge_health() and/or get_device_context() to check connection mode ('adb'|'wifi'|'mock'), screen bounds, and accessibility status.\n"
+            "2. Launch: call resolve_app(alias_or_name) if package ID is unknown, then launch_app(package_name=...) or launch_deep_link(...).\n"
+            "3. Inspect UI: call get_ui_tree(raw=False) or find_elements(...) to get a snapshot_id and snapshot-scoped element_id values.\n"
+            "4. Interact: pass element_id + snapshot_id to click_element(), long_click_element(), set_text(), or scroll_element(). Avoid tap_coordinates/swipe unless semantic nodes are unavailable.\n"
+            "5. Verify & sync: after any screen transition, call wait_for_ui_change() or verify_ui_condition(), then re-read get_ui_tree()/find_elements() for a fresh snapshot_id before clicking again.\n"
+            "6. Guardrails & handoff: password managers, 2FA authenticators, and payment/UPI apps return policy_denied. Never try to bypass OTP, biometric, CAPTCHA, or payment screens—call request_user_intervention(reason, instructions) to hand control to the phone user.\n"
+            "7. Visible-UI-first rule: silent background mutations (create_calendar_event(mode='create'), reply_to_notification) are denied by default. Perform user-visible edits in the foreground app UI or use prepare screens (mode='prepare', dial_contact, prepare_sms).\n"
+            "8. Execution recovery: for multi-step guarded runs, call start_task() -> execute_action() (with precondition/postcondition) -> retry_safe_action(action_exec_id) when safe."
         ),
     )
+
+    @mcp.resource("android://agent-guide")
+    def get_agent_guide() -> str:
+        """Compact operational guide for AI agents controlling Android via android-mcp."""
+        return (
+            "Android-MCP Operational Guide\n"
+            "============================\n"
+            "- Loop: launch_app -> wait_for_ui_change -> get_ui_tree/find_elements -> click_element/set_text (with snapshot_id) -> verify_ui_condition.\n"
+            "- Snapshot rule: element_id is bound to snapshot_id. Refresh UI after navigation, scrolls, or dialogs.\n"
+            "- Retry rule: retry_safe_action allows launch_app, scroll_element, press_back/home, open_recents/notifications/quick_settings, wait_for_ui_change; click_element/set_text/tap_coordinates require explicit safe_to_retry=True in execute_action.\n"
+            "- Policy rule: protected apps and silent mutations return error_code='policy_denied'. Use request_user_intervention() for manual steps."
+        )
 
     register_app_management_tools(mcp, runtime)
     register_ui_understanding_tools(mcp, runtime)

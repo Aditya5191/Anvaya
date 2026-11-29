@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from android_mcp.models import TaskSession, utc_now_iso
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
@@ -162,12 +163,18 @@ def register_execution_recovery_tools(mcp: FastMCP, runtime: AppRuntime) -> None
 
     @mcp.tool()
     async def start_task(
-        goal: str,
-        permissions: list[str] | None = None,
-        allowed_packages: list[str] | None = None,
-        max_steps: int = 50,
+        goal: Annotated[str, Field(description="Human-readable goal of the task, e.g. 'Send selfie to Aditya in WhatsApp'.")],
+        permissions: Annotated[
+            list[str] | None,
+            Field(description="Optional allowed capabilities list, e.g. ['app_launch','ui_interact','text_input','navigation','touch_gesture','deep_link'] or ['*']. Defaults to ['*']."),
+        ] = None,
+        allowed_packages: Annotated[
+            list[str] | None,
+            Field(description="Optional package allowlist for this task, e.g. ['com.whatsapp', 'com.motorola.camera3']. Blocked security/payment packages are always rejected."),
+        ] = None,
+        max_steps: Annotated[int, Field(description="Maximum execute_action steps permitted before failing the task (default 50).")] = 50,
     ) -> dict[str, Any]:
-        """Create a task with goal, permissions and scope."""
+        """Start a SQLite-persisted scoped task with goal, capability permissions, package allowlist, and step budget. Returns task_id."""
         req = {
             "goal": goal,
             "permissions": permissions,
@@ -303,14 +310,41 @@ def register_execution_recovery_tools(mcp: FastMCP, runtime: AppRuntime) -> None
 
     @mcp.tool()
     async def execute_action(
-        action_type: str,
-        params: dict[str, Any] | None = None,
-        precondition: dict[str, Any] | None = None,
-        postcondition: dict[str, Any] | None = None,
-        task_id: str | None = None,
-        safe_to_retry: bool = False,
+        action_type: Annotated[
+            Literal[
+                "launch_app",
+                "launch_deep_link",
+                "click_element",
+                "long_click_element",
+                "set_text",
+                "scroll_element",
+                "tap_coordinates",
+                "swipe",
+                "press_back",
+                "press_home",
+                "open_recents",
+                "open_notifications",
+                "open_quick_settings",
+                "wait_for_ui_change",
+            ],
+            Field(description="Typed action name to dispatch."),
+        ],
+        params: Annotated[
+            dict[str, Any] | None,
+            Field(description="Action parameters matching action_type, e.g. {'package_name': 'com.android.settings'} for launch_app, {'element_id': 'el_1', 'snapshot_id': 'snap_2'} for click_element, {'element_id': 'el_2', 'text': 'hello', 'submit': True} for set_text, or {'element_id': 'el_3', 'direction': 'down'} for scroll_element."),
+        ] = None,
+        precondition: Annotated[
+            dict[str, Any] | None,
+            Field(description="Optional UI condition checked BEFORE dispatch: {'expected_package': str, 'text': str, 'content_description': str, 'resource_id': str, 'state': 'present|absent|enabled|focused|checked', 'exact': bool}."),
+        ] = None,
+        postcondition: Annotated[
+            dict[str, Any] | None,
+            Field(description="Optional UI condition checked AFTER dispatch (same keys as precondition)."),
+        ] = None,
+        task_id: Annotated[str | None, Field(description="Optional persisted task_id from start_task() (defaults to current active task if set).")] = None,
+        safe_to_retry: Annotated[bool, Field(description="Set True ONLY if retrying click_element/set_text/tap_coordinates is idempotent; required before retry_safe_action() will retry mutating UI actions.")] = False,
     ) -> dict[str, Any]:
-        """Validate and dispatch a typed action."""
+        """Validate optional precondition, dispatch a typed action, check optional postcondition, and record action_exec_id in SQLite."""
         p = params or {}
         req = {
             "action_type": action_type,
@@ -423,11 +457,11 @@ def register_execution_recovery_tools(mcp: FastMCP, runtime: AppRuntime) -> None
 
     @mcp.tool()
     async def retry_safe_action(
-        action_exec_id: str | None = None,
-        max_retries: int = 2,
-        backoff_ms: int = 300,
+        action_exec_id: Annotated[str | None, Field(description="The exec_id returned by a previous execute_action() call.") ] = None,
+        max_retries: Annotated[int, Field(description="Maximum attempts (clamped 1..5).")] = 2,
+        backoff_ms: Annotated[int, Field(description="Delay in milliseconds between attempts (clamped <= 5000).")] = 300,
     ) -> dict[str, Any]:
-        """Retry only when permitted and safe."""
+        """Safely retry a previously recorded execute_action(). Automatically permits idempotent actions (launch_app, scroll_element, global navigation, wait_for_ui_change) and refuses click/set_text/tap retries unless safe_to_retry=True was set."""
         req = {
             "action_exec_id": action_exec_id,
             "max_retries": max_retries,

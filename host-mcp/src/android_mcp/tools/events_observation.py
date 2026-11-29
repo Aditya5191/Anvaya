@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
 
@@ -256,14 +257,14 @@ def register_events_observation_tools(mcp: FastMCP, runtime: AppRuntime) -> None
 
     @mcp.tool()
     async def verify_ui_condition(
-        expected_package: str | None = None,
-        text: str | None = None,
-        content_description: str | None = None,
-        resource_id: str | None = None,
-        state: Literal["present", "absent", "enabled", "focused", "checked"] = "present",
-        exact: bool = False,
+        expected_package: Annotated[str | None, Field(description="Expected foreground package ID, e.g. 'com.android.settings'.")] = None,
+        text: Annotated[str | None, Field(description="Expected element text selector.")] = None,
+        content_description: Annotated[str | None, Field(description="Expected accessibility contentDescription selector.")] = None,
+        resource_id: Annotated[str | None, Field(description="Expected view resource ID selector.")] = None,
+        state: Annotated[Literal["present", "absent", "enabled", "focused", "checked"], Field(description="Assertion state against matching element (default 'present').")] = "present",
+        exact: Annotated[bool, Field(description="Require exact text/contentDescription match instead of substring.")] = False,
     ) -> dict[str, Any]:
-        """Check an expected package, element, label or state."""
+        """Verify live foreground package and/or element state; returns passed=True/False without mutating UI."""
         req = {
             "expected_package": expected_package,
             "text": text,

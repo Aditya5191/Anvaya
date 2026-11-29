@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
 
@@ -68,11 +69,11 @@ def register_touch_navigation_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
 
     @mcp.tool()
     async def click_element(
-        element_id: str,
-        snapshot_id: str | None = None,
-        fallback_to_ancestor: bool = True,
+        element_id: Annotated[str, Field(description="Element ID from get_ui_tree() or find_elements().")],
+        snapshot_id: Annotated[str | None, Field(description="Snapshot ID returned alongside element_id so stale screens are detected cleanly.")] = None,
+        fallback_to_ancestor: Annotated[bool, Field(description="If node isn't directly clickable, walk up to nearest clickable ancestor (default True).")] = True,
     ) -> dict[str, Any]:
-        """Click a validated accessibility node or actionable ancestor."""
+        """Click an element visibly via Android AccessibilityService (re-fetch snapshot_id after UI transitions)."""
         req = {
             "element_id": element_id,
             "snapshot_id": snapshot_id,
@@ -136,13 +137,13 @@ def register_touch_navigation_tools(mcp: FastMCP, runtime: AppRuntime) -> None:
 
     @mcp.tool()
     async def set_text(
-        element_id: str,
-        text: str,
-        snapshot_id: str | None = None,
-        clear_first: bool = True,
-        submit: bool = False,
+        element_id: Annotated[str, Field(description="Editable element ID from find_elements(editable=True) or get_ui_tree().")],
+        text: Annotated[str, Field(description="Text to enter (automatically redacted in trace logs if target is a password field).")],
+        snapshot_id: Annotated[str | None, Field(description="Snapshot ID containing element_id.")] = None,
+        clear_first: Annotated[bool, Field(description="Clear existing field text before setting (default True).")] = True,
+        submit: Annotated[bool, Field(description="Trigger IME submit/Enter action after setting text (default False).")] = False,
     ) -> dict[str, Any]:
-        """Enter approved text in an editable node."""
+        """Set text into an editable UI field (and optionally submit IME search/send)."""
         req = {
             "element_id": element_id,
             "text": text,

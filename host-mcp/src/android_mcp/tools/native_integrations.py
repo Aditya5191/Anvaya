@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from android_mcp.tools.common import AppRuntime, error_response, handle_bridge_exception
 
@@ -47,10 +48,10 @@ def register_native_integrations_tools(mcp: FastMCP, runtime: AppRuntime) -> Non
 
     @mcp.tool()
     async def dial_contact(
-        phone_number: str | None = None,
-        contact_name: str | None = None,
+        phone_number: Annotated[str | None, Field(description="Explicit phone number to pre-fill in the visible Dialer screen.")] = None,
+        contact_name: Annotated[str | None, Field(description="Contact name to resolve if phone_number is omitted.")] = None,
     ) -> dict[str, Any]:
-        """Open the dialer with a verified contact or number."""
+        """Open the visible Android Dialer pre-populated with a number or contact (never places calls silently)."""
         req = {"phone_number": phone_number, "contact_name": contact_name}
         denied = _check_cap(runtime, "dialer", mutating=True)
         if denied:
@@ -118,10 +119,10 @@ def register_native_integrations_tools(mcp: FastMCP, runtime: AppRuntime) -> Non
 
     @mcp.tool()
     async def reply_to_notification(
-        notification_key: str,
-        reply_text: str,
+        notification_key: Annotated[str, Field(description="Notification key returned by read_notifications().")],
+        reply_text: Annotated[str, Field(description="Reply message text.")],
     ) -> dict[str, Any]:
-        """Use an available RemoteInput reply action."""
+        """Send an inline RemoteInput notification reply. Denied by default (no_silent_mutations) unless ANDROID_MCP_ALLOW_SILENT_MUTATIONS=true; prefer opening the app UI visibly."""
         req = {"notification_key": notification_key, "reply_text": reply_text}
         if not runtime.policy.allow_silent_mutations:
             res = error_response(
@@ -157,11 +158,11 @@ def register_native_integrations_tools(mcp: FastMCP, runtime: AppRuntime) -> Non
 
     @mcp.tool()
     async def prepare_sms(
-        recipient: str | None = None,
-        contact_name: str | None = None,
-        body: str = "",
+        recipient: Annotated[str | None, Field(description="Destination phone number.")] = None,
+        contact_name: Annotated[str | None, Field(description="Contact display name if recipient number is omitted.")] = None,
+        body: Annotated[str, Field(description="Prefilled SMS message text for the visible compose UI.")] = "",
     ) -> dict[str, Any]:
-        """Open a prefilled SMS composer for review."""
+        """Open the default SMS app composer screen pre-filled for visible user review (never sends silently)."""
         req = {"recipient": recipient, "contact_name": contact_name, "body": body}
         denied = _check_cap(runtime, "sms_draft", mutating=True)
         if denied:
@@ -215,15 +216,15 @@ def register_native_integrations_tools(mcp: FastMCP, runtime: AppRuntime) -> Non
 
     @mcp.tool()
     async def create_calendar_event(
-        title: str,
-        start_iso: str,
-        end_iso: str,
-        description: str | None = None,
-        location: str | None = None,
-        mode: Literal["prepare", "create"] = "prepare",
-        calendar_id: int | None = None,
+        title: Annotated[str, Field(description="Event title/summary.")],
+        start_iso: Annotated[str, Field(description="Start timestamp in ISO-8601 format, e.g. '2026-12-21T10:00:00+05:30'.")],
+        end_iso: Annotated[str, Field(description="End timestamp in ISO-8601 format, e.g. '2026-12-21T11:00:00+05:30'.")],
+        description: Annotated[str | None, Field(description="Optional event notes/description.")] = None,
+        location: Annotated[str | None, Field(description="Optional event location.")] = None,
+        mode: Annotated[Literal["prepare", "create"], Field(description="'prepare' (default) opens the visible Calendar insert screen so the user sees it; 'create' attempts background insertion and is denied unless ANDROID_MCP_ALLOW_SILENT_MUTATIONS=true.")] = "prepare",
+        calendar_id: Annotated[int | None, Field(description="Target calendar ID (only used in 'create' mode).")] = None,
     ) -> dict[str, Any]:
-        """Prepare or create an authorized event."""
+        """Open the visible Calendar event editor ('prepare') or create a calendar event when explicitly permitted."""
         req = {
             "title": title,
             "start_iso": start_iso,
