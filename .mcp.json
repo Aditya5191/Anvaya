@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "android-mcp": {
-      "command": "C:\\Users\\rushi\\Documents\\Android-Mcp\\host-mcp\\.venv\\Scripts\\python.exe",
+      "command": "C:\\path\\to\\Android-Mcp\\host-mcp\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "android_mcp.server",

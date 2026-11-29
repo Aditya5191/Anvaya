@@ -10,10 +10,54 @@ $companionDir = Join-Path $repoRoot "android-companion"
 $buildDir = Join-Path $repoRoot "build"
 $latestApk = Join-Path $buildDir "android-mcp-companion-latest.apk"
 
-$env:JAVA_HOME = "C:\Program Files\Java\jdk-21"
-$env:ANDROID_HOME = "C:\android-sdk"
-$gradle = "C:\Users\rushi\.gradle\wrapper\dists\gradle-9.8.1-bin\a2l6ltp3k1vth6lwipzm5p2jp\gradle-9.8.1\bin\gradle.bat"
-$adb = "C:\android-sdk\platform-tools\adb.exe"
+# Resolve JAVA_HOME if not already set
+if (-not $env:JAVA_HOME -or -not (Test-Path $env:JAVA_HOME)) {
+    $jdkCandidates = @(
+        "C:\Program Files\Java\jdk-21",
+        "C:\Program Files\Eclipse Adoptium\jdk-21*"
+    )
+    foreach ($candidate in $jdkCandidates) {
+        $resolved = Get-Item -Path $candidate -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($resolved) {
+            $env:JAVA_HOME = $resolved.FullName
+            break
+        }
+    }
+}
+
+# Resolve ANDROID_HOME if not already set
+if (-not $env:ANDROID_HOME -or -not (Test-Path $env:ANDROID_HOME)) {
+    $sdkCandidates = @(
+        (Join-Path $env:LOCALAPPDATA "Android\Sdk"),
+        "C:\android-sdk"
+    )
+    foreach ($candidate in $sdkCandidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            $env:ANDROID_HOME = $candidate
+            break
+        }
+    }
+}
+
+# Resolve Gradle binary (PATH, wrapper, or cached Gradle distribution)
+$gradleCmd = Get-Command gradle -ErrorAction SilentlyContinue
+if ($gradleCmd) {
+    $gradle = $gradleCmd.Source
+} elseif (Test-Path (Join-Path $companionDir "gradlew.bat")) {
+    $gradle = Join-Path $companionDir "gradlew.bat"
+} else {
+    $gradleDist = Get-ChildItem -Path (Join-Path $env:USERPROFILE ".gradle\wrapper\dists\gradle-*") -Recurse -Filter "gradle.bat" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $gradleDist) {
+        throw "Could not find Gradle on PATH or under $env:USERPROFILE\.gradle\wrapper\dists."
+    }
+    $gradle = $gradleDist.FullName
+}
+
+$adb = if ($env:ANDROID_HOME -and (Test-Path (Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"))) {
+    Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+} else {
+    "adb"
+}
 
 Push-Location $companionDir
 try {
@@ -25,8 +69,10 @@ try {
     Pop-Location
 }
 
-Write-Host "`nAll saved builds in ${buildDir}:" -ForegroundColor Cyan
-Get-ChildItem $buildDir -Filter "*.apk" | Sort-Object LastWriteTime -Descending | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
+if (Test-Path $buildDir) {
+    Write-Host "`nArchived APK builds in ${buildDir}:" -ForegroundColor Cyan
+    Get-ChildItem $buildDir -Filter "*.apk" | Sort-Object LastWriteTime -Descending | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
+}
 
 if ($Install) {
     Write-Host "Installing $latestApk onto connected device..." -ForegroundColor Cyan

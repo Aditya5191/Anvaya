@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "android-mcp": {
-      "command": "C:\\Users\\rushi\\Documents\\Android-Mcp\\host-mcp\\.venv\\Scripts\\python.exe",
+      "command": "C:\\path\\to\\Android-Mcp\\host-mcp\\.venv\\Scripts\\python.exe",
       "args": [
         "-m",
         "android_mcp.server",
@@ -10,7 +10,7 @@
       ],
       "env": {
         "ANDROID_MCP_MODE": "wifi",
-        "ANDROID_MCP_HOST": "10.65.1.162",
+        "ANDROID_MCP_HOST": "192.168.1.100",
         "ANDROID_MCP_PORT": "8765",
         "ANDROID_MCP_TOKEN": "YOUR_PAIRING_TOKEN_FROM_APP",
         "PYTHONUNBUFFERED": "1"
