@@ -29,6 +29,13 @@ build/
 *.sqlite
 *.sqlite3
 
+# Secrets
+.env
+*.env
+
+# Local-only LLM proxy (holds machine-specific auth handling)
+llm-proxy/
+
 # OS / Editor
 .DS_Store
 Thumbs.db

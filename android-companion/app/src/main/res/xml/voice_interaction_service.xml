@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.androidmcp.companion.anvaya.assist.AnvayaSessionService"
+    android:recognitionService="com.androidmcp.companion.anvaya.assist.AnvayaRecognitionService"
+    android:settingsActivity="com.androidmcp.companion.anvaya.AnvayaActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true" />
