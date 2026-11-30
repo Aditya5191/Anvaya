@@ -4,6 +4,8 @@
 
 Android-MCP pairs a Python **`FastMCP`** stdio host server (`host-mcp/`) with an unrooted Kotlin **Android Companion App** (`android-companion/`, Android 10+ / target SDK 35) to give AI assistants structured semantic UI awareness, touch & navigation control, real-time accessibility event streaming, guarded native Android intents, persisted task recovery, and multi-step workflow execution — **all without screenshots or silent background mutations**.
 
+The companion app also ships **Anvaya**, a voice-first accessibility assistant that runs the agent directly on the phone (no PC or MCP round-trip needed) — see [Anvaya Voice Assistant](#anvaya-voice-assistant).
+
 ---
 
 ## Highlights
@@ -16,6 +18,7 @@ Android-MCP pairs a Python **`FastMCP`** stdio host server (`host-mcp/`) with an
 - **No Silent Mutations by Default**: `ANDROID_MCP_ALLOW_SILENT_MUTATIONS=false` blocks hidden background calendar creation (`mode="create"`) and background notification replies so actions execute visibly on screen or via user-confirmed prepare screens.
 - **Dual Policy Engine (Host + On-Device)**: Blocks password managers, 2FA authenticators, and payment/UPI apps by default, redacts `isPassword` UI nodes and trace secrets before SQLite persistence, and restricts dangerous URI schemes (`file`, `javascript`, `data`).
 - **Snapshot-Scoped Stability & Safe Retry Gating**: Clicks and text edits validate `(snapshot_id, element_id)` pairs to avoid stale-screen mis-taps, while `retry_safe_action` blocks blind retries of mutating clicks or text entry unless explicitly marked safe.
+- **Anvaya On-Device Assistant**: A phone-first agent for blind, elderly, and motor-impaired users — opened from the phone's assistant gesture, with on-device memory, conversational onboarding, natural Indian English / Hindi voices, and direct control of apps through the same handlers.
 
 ---
 
@@ -52,6 +55,57 @@ Full tool signatures and parameter tables are documented in [docs/TOOLS_REFERENC
 
 ---
 
+## Anvaya Voice Assistant
+
+**Anvaya** is a voice-first, context-aware assistant built into the companion app for people who are blind or have low vision, elderly users, and people with limited hand movement. The user says what they want ("message Rochelle that I'm running late", "what's on my screen?") and Anvaya operates the phone for them.
+
+```mermaid
+flowchart LR
+    Trigger["Hold power button<br/>(default digital assistant)"] --> Panel["Floating assistant panel<br/>(over any app)"]
+    Panel -- "dictated text<br/>(Wispr Flow / voice keyboard)" --> Agent["On-device agent<br/>(system prompt + memory)"]
+    Agent <-- "HTTPS, text only" --> LLM["LLM provider<br/>(OpenAI-compatible endpoint)"]
+    Agent --> Tools["Tool executor<br/>(existing Kotlin handlers)"]
+    Tools --> A11y["Accessibility service<br/>(read screen, tap, type)"]
+    Agent --> Voice["Spoken reply<br/>(Indian English / Hindi TTS)"]
+```
+
+### How it works
+
+- **Standalone agent on the phone.** The agent loop runs inside the app and calls the existing handlers directly (apps, UI tree, touch, contacts, SMS, calendar, notifications); no MCP server or PC is involved in controlling the device.
+- **Fast, screen-aware actions.** Every action (launch, click, type, scroll, back) returns a compact description of the updated screen, so the model acts on it immediately instead of spending extra steps re-reading the UI.
+- **Standing system prompt.** The agent always follows the same instructions ([`SystemPrompt.kt`](android-companion/app/src/main/java/com/androidmcp/companion/anvaya/agent/SystemPrompt.kt)): act immediately, use the fewest steps, keep spoken replies short, and only ask for confirmation when a contact is ambiguous, information is missing, or an action is irreversible (payments, deletions, public posts).
+- **Personal memory.** Local SQLite + FTS4 stores the user profile, contact nicknames, and past conversations; relevant memories are added to each request.
+- **Conversational onboarding.** First launch asks for the user's name, language, speech pace, accessibility needs, and what to call the assistant.
+- **Natural voices.** Replies are spoken with Indian English / Hindi voices (Sarvam Bulbul speakers via an optional TTS endpoint, falling back to the phone's Google TTS voices). Replies in Devanagari automatically use a Hindi voice.
+
+### Opening Anvaya
+
+| Trigger | Notes |
+| --- | --- |
+| **Hold the power button** | Set Anvaya as the default assistant (Settings → Default apps → Digital assistant app), and set the power button's press-and-hold action to *Voice assistant*. Also works from the bottom-corner assistant swipe. |
+| **Notification "Talk" button** | Anvaya keeps a small ongoing notification with a Talk action. |
+| **Open the app** | Full chat view with history, settings, and voice picker. |
+
+A floating panel drops down over the current app with a text box. Dictate with **Wispr Flow** (or any voice keyboard); the request is sent automatically when you stop speaking. While the agent works, the panel shrinks to a status pill ("Thinking…", "Working: launch app") so the app underneath stays usable, then shows and speaks the reply. If the phone is locked, Anvaya opens as soon as it's unlocked.
+
+### Setup
+
+1. Build and install the app (see [Quick Start](#2-build--install-the-android-companion-app)), open **Anvaya**, and complete onboarding.
+2. Grant the prompts Anvaya shows: **Display over other apps**, **Android MCP Accessibility Bridge** (Accessibility settings), Contacts, Calendar, and Notifications.
+3. In **⚙ Settings**, set **LLM Server URL** (and API key / model if your endpoint needs them). Anvaya expects:
+   - `POST {url}/v1/chat/completions` — OpenAI-compatible chat completions with function/tool calling.
+   - *(Optional)* `POST {url}/v1/tts` — JSON `{"text", "speaker", "language_code", "pace"}` → `audio/mpeg`, used for the Sarvam voices.
+4. Choose a voice under **⚙ → Choose voice** (tap to preview).
+
+### Privacy
+
+- No audio is recorded or stored by Anvaya; speech-to-text happens in the user's keyboard (Wispr Flow).
+- Memory, profile, and conversation history stay on the device.
+- Only the request text, a short memory context, and compact screen descriptions are sent to the configured LLM endpoint; reply text is sent to the TTS endpoint when a cloud voice is selected.
+- The same policy rules apply: password managers, 2FA, banking, and payment apps are off-limits, and the agent hands those steps back to the user.
+
+---
+
 ## Repository Structure
 
 ```text
@@ -81,7 +135,17 @@ Android-Mcp/
 └── android-companion/
     ├── build.gradle.kts
     ├── settings.gradle.kts
+    ├── gradlew / gradlew.bat          # Gradle wrapper (no global Gradle install needed)
     └── app/                           # Kotlin Android app (minSdk 29, targetSdk 35)
+        └── src/main/java/com/androidmcp/companion/
+            ├── handlers/ accessibility/ server/ ...   # MCP bridge + device handlers
+            └── anvaya/                # Anvaya assistant
+                ├── agent/             # Agent loop, system prompt, tool definitions & executor, LLM client
+                ├── assist/            # Default digital assistant integration
+                ├── context/           # On-device memory (SQLite + FTS4)
+                ├── onboarding/        # Conversational onboarding
+                ├── service/           # Foreground service + floating assistant panel
+                └── voice/             # Text-to-speech (cloud voices + phone fallback)
 ```
 
 ---
@@ -135,8 +199,15 @@ Connect your phone via USB (with USB Debugging enabled) and run:
 
 This builds the Kotlin companion APK (`android-companion/`), archives a versioned copy into `build/`, installs it on your phone, and optionally sets up `adb forward tcp:8765 tcp:8765`.
 
+If Gradle isn't on your PATH, you can also build directly with the bundled wrapper:
+
+```powershell
+cd android-companion
+.\gradlew.bat assembleDebug
+```
+
 On the phone:
-1. Open **Android MCP Companion**.
+1. The launcher icon opens **Anvaya**. For MCP bridge setup, open the **MCP Bridge Setup** screen: `adb shell am start -n com.androidmcp.companion/.MainActivity`.
 2. Tap **Enable Accessibility Service** and turn on **Android MCP Accessibility Bridge** *(on Android 13–15 sideloads, open App Info → `⋮` → **Allow restricted settings** first if Android dims the toggle)*.
 3. *(Optional)* Enable **Notification Access** if using `get_notification_events` or `read_notifications`.
 
@@ -230,4 +301,8 @@ Workflows live in `~/.android-mcp/workflows/` (with bundled examples in [host-mc
 - **`401 Unauthorized` in Wi-Fi mode:** Verify the latest Pairing Token shown inside the Companion app matches `ANDROID_MCP_TOKEN` (the token rotates when switching/restarting Wi-Fi mode or if regenerated).
 - **Phone unreachable over Wi-Fi:** Ensure your PC and phone are on the same LAN/subnet without AP client isolation, and that the Companion Foreground Service is actively running.
 - **`adb forward` fails on USB:** Check `adb devices` shows `<serial> device` (not `unauthorized`) and re-run `adb forward tcp:8765 tcp:8765`.
+- **`INSTALL_FAILED_VERIFICATION_FAILURE` (ColorOS / OxygenOS):** The phone shows an "Install via USB" prompt during `adb install`; tap **Install** before it times out.
+- **Anvaya panel doesn't appear:** Allow **Display over other apps** for the app, and check Anvaya is the default digital assistant with the power button's press-and-hold set to *Voice assistant*.
+- **Anvaya says it can't reach the AI server:** Make sure the phone and the LLM endpoint are on the same network (or the endpoint is publicly reachable) and that **⚙ → LLM Server URL** is correct.
+- **Anvaya can't tap or type in other apps:** Turn on **Android MCP Accessibility Bridge** in Accessibility settings.
 

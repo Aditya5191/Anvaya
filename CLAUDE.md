@@ -14,17 +14,18 @@
 ## Anvaya AI Layers (In Progress)
 
 ### Voice Control Layer
-- **Input**: Wispr Flow for speech-to-text (runs on-device or hybrid)
-- **Output**: Android TTS for spoken responses
-- **Pipeline**: Wake/activate → Listen → Transcribe → Intent+Context → Execute via MCP → Verify → Speak result
+- **Trigger**: Anvaya is the phone's default digital assistant (hold power button / corner swipe) → floating panel over the current app; also a notification "Talk" action
+- **Input**: Wispr Flow (keyboard) for speech-to-text; the panel auto-sends after dictation stops
+- **Output**: Sarvam Bulbul voices via an optional `/v1/tts` endpoint, falling back to Google TTS en-IN / hi-IN voices
+- **Pipeline**: Trigger → Dictate → Intent+Context → Execute via local handlers → Speak result
 - **Languages**: Hindi-English code-switching priority, expandable to other Indic languages
 
 ### Context/Memory Layer (Personal Context Graph)
-- **Storage**: Local SQLite + FTS5 full-text search (v1), sqlite-vec + ONNX embeddings (v2)
+- **Storage**: Local SQLite + FTS4 full-text search (FTS5 isn't available on all Android builds), sqlite-vec + ONNX embeddings (v2)
 - **Memory types**: semantic, episodic, working, procedural, prospective
 - **Graph**: People, relationships, aliases, conversations, plans, preferences
 - **Privacy**: All memory on-device, optional encrypted backup
-- **Search**: FTS5 keyword search for v1, vector similarity search for v2 upgrade
+- **Search**: FTS4 keyword search for v1, vector similarity search for v2 upgrade
 
 ### Agent/LLM Layer
 - **Two modes**:
@@ -33,7 +34,8 @@
 - **Receives**: transcribed text + relevant context from memory graph
 - **Decides**: intent, resolves references, picks handlers/tools to execute
 - **Returns**: action results + spoken response text
-- **Only network call**: HTTPS POST to LLM API (~2-5KB per turn)
+- **Network calls**: OpenAI-compatible `/v1/chat/completions` on the configured LLM endpoint, plus `/v1/tts` when a cloud voice is selected
+- **System prompt**: `anvaya/agent/SystemPrompt.kt` — act immediately, fewest steps, confirm only when ambiguous or irreversible
 
 ### Onboarding & App Interface
 - **Conversational onboarding**: spoken Q&A for language, pace, needs, style
@@ -60,17 +62,15 @@
 
 ```
 android-companion/app/src/main/.../companion/
-  anvaya/                           # NEW: Anvaya AI package (phone-first)
-    agent/                          # LLM orchestrator, intent resolution
-    context/                        # Context graph, memory DB, FTS5 search
-    voice/                          # Wispr Flow integration, TTS output
+  anvaya/                           # Anvaya AI package (phone-first)
+    agent/                          # Agent loop, system prompt, tool defs/executor, LLM client
+    assist/                         # Default digital assistant (VoiceInteractionService)
+    context/                        # Memory DB, FTS4 search
     onboarding/                     # Conversational onboarding flow
-    ui/                             # Accessible UI components
+    service/                        # Foreground service + floating assistant panel
+    voice/                          # TTS output (cloud voices + phone fallback)
 host-mcp/src/android_mcp/          # Python MCP server + tools (tethered mode)
-  agent/                            # NEW: Python agent for tethered/dev mode
-llm-proxy/                          # NEW: LLM proxy server (runs on PC)
-  server.py                         # FastAPI proxy: Codex CLI auth → OpenAI/Anthropic API
-  requirements.txt
+llm-proxy/                          # Local LLM/TTS gateway for development (git-ignored, not in repo)
 ```
 
 ## Running
