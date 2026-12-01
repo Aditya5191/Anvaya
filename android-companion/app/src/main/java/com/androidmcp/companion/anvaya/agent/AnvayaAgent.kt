@@ -16,7 +16,7 @@ class AnvayaAgent(
     private val toolExecutor = ToolExecutor(context)
     private val tools = getAllToolDefinitions()
     private val conversationHistory = mutableListOf<ChatMessage>()
-    private val maxToolRounds = 15
+    private val maxToolRounds = 60
 
     private fun systemPrompt(): String {
         val agentName = (prefs.getString("agent_name", "Anvaya") ?: "Anvaya").ifBlank { "Anvaya" }
