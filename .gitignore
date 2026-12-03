@@ -39,3 +39,4 @@ llm-proxy/
 # OS / Editor
 .DS_Store
 Thumbs.db
+.vscode
